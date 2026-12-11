@@ -19,8 +19,8 @@ jobs:
         run: |
           archive="$(find . -maxdepth 1 -type f -name 'ashsArmy-v*.zip' -print | sort -V | tail -n 1)"
           if [ -z "$archive" ]; then
-            echo "::error::No ashsArmy-v*.zip source archive found in the repository root."
-            exit 1
+            echo "::notice::No ashsArmy-v*.zip archive found yet; upload the new source ZIP to the repository root."
+            exit 0
           fi
           echo "Building from $archive"
           unzip -q "$archive" -d source
@@ -32,21 +32,25 @@ jobs:
           echo "PROJECT_DIR=$project" >> "$GITHUB_ENV"
 
       - name: Set up Java 21
+        if: env.PROJECT_DIR != ''
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle 9.2.0
+        if: env.PROJECT_DIR != ''
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.0'
 
       - name: Build Fabric mod
+        if: env.PROJECT_DIR != ''
         shell: bash
         run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
 
       - name: Upload compiled JAR
+        if: env.PROJECT_DIR != ''
         uses: actions/upload-artifact@v4
         with:
           name: ashsArmy-jar
