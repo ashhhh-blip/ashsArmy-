@@ -25,7 +25,7 @@ jobs:
             exit 1
           fi
           unzip -q ghostlist-source.zip -d source
-          project="$(find source -type f -name build.gradle -printf '%h\\n' | head -n 1)"
+          project="$(find source -type f -name build.gradle -printf '%h\n' | head -n 1)"
           if [ -z "$project" ]; then
             echo "::error::Could not find build.gradle in ghostlist-source.zip."
             exit 1
