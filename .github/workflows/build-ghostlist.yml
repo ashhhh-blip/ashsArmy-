@@ -44,6 +44,12 @@ jobs:
         with:
           gradle-version: '9.2.0'
 
+      - name: Apply Minecraft API compatibility fix
+        shell: bash
+        run: |
+          source_file="$PROJECT_DIR/src/main/java/com/ghostlist/GhostListMod.java"
+          sed -i 's/p\.playSoundToPlayer(SoundEvents\.ENTITY_WITHER_SPAWN, SoundCategory\.MASTER, 1\.0f, 1\.0f);/p.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);/' "$source_file"
+
       - name: Build GhostList
         shell: bash
         run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
