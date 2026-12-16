@@ -95,7 +95,7 @@ jobs:
           if n != 1:
               raise SystemExit("Could not locate the old PlayerListS2CPacket.Entry call.")
           # Replace the old list variable wherever the packet constructor references it.
-          s = re.sub(r"\\bentries\\b", "packetPlayers", s)
+          s = s.replace("entries", "packetPlayers")
           p.write_text(s)
           PY
 
