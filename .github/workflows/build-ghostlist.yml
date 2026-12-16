@@ -86,7 +86,7 @@ jobs:
               "List<PlayerListS2CPacket.Entry> entries = new ArrayList<>();",
               "List<ServerPlayerEntity> packetPlayers = new ArrayList<>();"
           )
-          pattern = r"entries\\.add\\(new PlayerListS2CPacket\\.Entry\\(.*?\\)\\);"
+          pattern = r"entries\.add\(new PlayerListS2CPacket\.Entry\(.*?\)\);"
           replacement = """// 1.21.11 packet constructor accepts ServerPlayerEntity objects.
                   // These temporary objects only provide packet entries; they are never spawned.
                   packetPlayers.add(new ServerPlayerEntity(server, server.getOverworld(),
