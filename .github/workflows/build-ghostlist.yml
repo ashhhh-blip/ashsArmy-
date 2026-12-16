@@ -3,6 +3,7 @@ name: Build GhostList
 on:
   push:
     paths:
+      - 'ghostlist-1.0.6-source.zip'
       - 'ghostlist-1.0.5-source.zip'
       - 'ghostlist.zip'
       - 'ghostlist-source.zip'
@@ -22,7 +23,9 @@ jobs:
       - name: Extract newest GhostList source
         shell: bash
         run: |
-          if [ -f ghostlist-1.0.5-source.zip ]; then
+          if [ -f ghostlist-1.0.6-source.zip ]; then
+            archive="ghostlist-1.0.6-source.zip"
+          elif [ -f ghostlist-1.0.5-source.zip ]; then
             archive="ghostlist-1.0.5-source.zip"
           elif [ -f ghostlist.zip ]; then
             archive="ghostlist.zip"
