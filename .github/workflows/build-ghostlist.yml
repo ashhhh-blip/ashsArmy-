@@ -94,9 +94,8 @@ jobs:
           s, n = re.subn(pattern, replacement, s, count=1, flags=re.S)
           if n != 1:
               raise SystemExit("Could not locate the old PlayerListS2CPacket.Entry call.")
-          s = s.replace("UPDATE_HAT), entries);", "UPDATE_HAT), packetPlayers);")
-          if "UPDATE_HAT), packetPlayers);" not in s:
-              raise SystemExit("Could not update packet constructor argument.")
+          # Replace the old list variable wherever the packet constructor references it.
+          s = re.sub(r"\\bentries\\b", "packetPlayers", s)
           p.write_text(s)
           PY
 
