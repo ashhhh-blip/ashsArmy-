@@ -99,6 +99,10 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Show patched Fake.java for diagnosis
+        shell: bash
+        run: sed -n '1,130p' "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
+
       - name: Build GhostList
         shell: bash
         run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
