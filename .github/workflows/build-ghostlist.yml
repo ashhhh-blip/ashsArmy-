@@ -70,9 +70,10 @@ jobs:
       - name: Apply Minecraft 1.21.11 fake-player packet fix
         shell: bash
         run: |
-          python3 - <<'PY'
+          python3 - "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java" <<'PY'
           from pathlib import Path
-          p = Path("$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java")
+          import sys
+          p = Path(sys.argv[1])
           s = p.read_text()
           s = s.replace(
               "import net.minecraft.text.Text;\nimport net.minecraft.world.GameMode;",
