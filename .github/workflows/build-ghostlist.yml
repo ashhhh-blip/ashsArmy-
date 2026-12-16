@@ -99,6 +99,24 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Fix accessor generic type for 1.21.11 packet entries
+        shell: bash
+        run: |
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          matches = list(root.rglob("PlayerListPacketAccessor.java"))
+          if not matches:
+              raise SystemExit("PlayerListPacketAccessor.java not found")
+          for p in matches:
+              s = p.read_text()
+              s = s.replace("List<PlayerListS2CPacket.Entry>", "List")
+              s = s.replace("java.util.List;", "java.util.List;")
+              p.write_text(s)
+              print("Patched", p)
+          PY
+
       - name: Show patched Fake.java for diagnosis
         shell: bash
         run: sed -n '1,130p' "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
