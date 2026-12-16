@@ -3,6 +3,7 @@ name: Build GhostList
 on:
   push:
     paths:
+      - 'ghostlist-1.0.8-source.zip'
       - 'ghostlist-1.0.7-source (1).zip'
       - 'ghostlist-1.0.6-source.zip'
       - 'ghostlist-1.0.5-source.zip'
@@ -24,7 +25,9 @@ jobs:
       - name: Extract newest GhostList source
         shell: bash
         run: |
-          if [ -f 'ghostlist-1.0.7-source (1).zip' ]; then
+          if [ -f 'ghostlist-1.0.8-source.zip' ]; then
+            archive='ghostlist-1.0.8-source.zip'
+          elif [ -f 'ghostlist-1.0.7-source (1).zip' ]; then
             archive='ghostlist-1.0.7-source (1).zip'
           elif [ -f ghostlist-1.0.6-source.zip ]; then
             archive="ghostlist-1.0.6-source.zip"
@@ -83,7 +86,7 @@ jobs:
               "List<PlayerListS2CPacket.Entry> entries = new ArrayList<>();",
               "List<ServerPlayerEntity> packetPlayers = new ArrayList<>();"
           )
-          pattern = r"entries\.add\(new PlayerListS2CPacket\.Entry\(.*?\)\);"
+          pattern = r"entries\\.add\\(new PlayerListS2CPacket\\.Entry\\(.*?\\)\\);"
           replacement = """// 1.21.11 packet constructor accepts ServerPlayerEntity objects.
                   // These temporary objects only provide packet entries; they are never spawned.
                   packetPlayers.add(new ServerPlayerEntity(server, server.getOverworld(),
