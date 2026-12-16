@@ -64,6 +64,11 @@ jobs:
             sed -i 's/p\.playSoundToPlayer(SoundEvents\.ENTITY_WITHER_SPAWN, SoundCategory\.MASTER, 1\.0f, 1\.0f);/p.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);/' "$source_file"
           fi
 
+      - name: Apply Minecraft 1.21.11 fake-player packet fix
+        shell: bash
+        run: |
+          cp ghostlist-1.0.6-fix/Fake.java "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
+
       - name: Build GhostList
         shell: bash
         run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
