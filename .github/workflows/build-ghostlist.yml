@@ -3,6 +3,7 @@ name: Build GhostList
 on:
   push:
     paths:
+      - 'ghostlist-1.0.7-source (1).zip'
       - 'ghostlist-1.0.6-source.zip'
       - 'ghostlist-1.0.5-source.zip'
       - 'ghostlist.zip'
@@ -23,7 +24,9 @@ jobs:
       - name: Extract newest GhostList source
         shell: bash
         run: |
-          if [ -f ghostlist-1.0.6-source.zip ]; then
+          if [ -f 'ghostlist-1.0.7-source (1).zip' ]; then
+            archive='ghostlist-1.0.7-source (1).zip'
+          elif [ -f ghostlist-1.0.6-source.zip ]; then
             archive="ghostlist-1.0.6-source.zip"
           elif [ -f ghostlist-1.0.5-source.zip ]; then
             archive="ghostlist-1.0.5-source.zip"
@@ -67,7 +70,32 @@ jobs:
       - name: Apply Minecraft 1.21.11 fake-player packet fix
         shell: bash
         run: |
-          cp ghostlist-1.0.6-fix/Fake.java "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java")
+          s = p.read_text()
+          s = s.replace(
+              "import net.minecraft.text.Text;\nimport net.minecraft.world.GameMode;",
+              "import net.minecraft.network.packet.c2s.common.SyncedClientOptions;\nimport net.minecraft.server.network.ServerPlayerEntity;"
+          )
+          s = s.replace(
+              "List<PlayerListS2CPacket.Entry> entries = new ArrayList<>();",
+              "List<ServerPlayerEntity> packetPlayers = new ArrayList<>();"
+          )
+          old = """entries.add(new PlayerListS2CPacket.Entry(id, new GameProfile(id, name), true, 30 + R.nextInt(150),
+                      GameMode.SURVIVAL, Text.literal("???"), true, 0, null));"""
+          new = """// 1.21.11 packet constructor accepts ServerPlayerEntity objects.
+                  // These temporary objects only provide packet entries; they are never spawned.
+                  packetPlayers.add(new ServerPlayerEntity(server, server.getOverworld(),
+                          new GameProfile(id, name), SyncedClientOptions.createDefault()));"""
+          if old not in s:
+              raise SystemExit("Expected 1.0.7 packet-entry code was not found; refusing an unsafe patch.")
+          s = s.replace(old, new)
+          if "UPDATE_HAT), entries);" not in s:
+              raise SystemExit("Expected packet constructor ending was not found.")
+          s = s.replace("UPDATE_HAT), entries);", "UPDATE_HAT), packetPlayers);")
+          p.write_text(s)
+          PY
 
       - name: Build GhostList
         shell: bash
