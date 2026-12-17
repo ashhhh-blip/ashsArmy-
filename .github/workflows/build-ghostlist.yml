@@ -4,11 +4,6 @@ on:
   push:
     paths:
       - 'ghostlist-1.0.8-source.zip'
-      - 'ghostlist-1.0.7-source (1).zip'
-      - 'ghostlist-1.0.6-source.zip'
-      - 'ghostlist-1.0.5-source.zip'
-      - 'ghostlist.zip'
-      - 'ghostlist-source.zip'
       - '.github/workflows/build-ghostlist.yml'
   workflow_dispatch:
 
@@ -22,26 +17,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract newest GhostList source
+      - name: Extract GhostList 1.0.8 source unchanged
         shell: bash
         run: |
-          if [ -f 'ghostlist-1.0.8-source.zip' ]; then
-            archive='ghostlist-1.0.8-source.zip'
-          elif [ -f 'ghostlist-1.0.7-source (1).zip' ]; then
-            archive='ghostlist-1.0.7-source (1).zip'
-          elif [ -f ghostlist-1.0.6-source.zip ]; then
-            archive="ghostlist-1.0.6-source.zip"
-          elif [ -f ghostlist-1.0.5-source.zip ]; then
-            archive="ghostlist-1.0.5-source.zip"
-          elif [ -f ghostlist.zip ]; then
-            archive="ghostlist.zip"
-          elif [ -f ghostlist-source.zip ]; then
-            archive="ghostlist-source.zip"
-          else
-            echo "::error::No GhostList source ZIP found."
+          archive='ghostlist-1.0.8-source.zip'
+          if [ ! -f "$archive" ]; then
+            echo "::error::Required source archive $archive was not found."
             exit 1
           fi
-          echo "Using $archive"
           unzip -q "$archive" -d source
           project="$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n 1)"
           if [ -z "$project" ]; then
@@ -49,7 +32,36 @@ jobs:
             exit 1
           fi
           echo "PROJECT_DIR=$project" >> "$GITHUB_ENV"
-          echo "Building from $project"
+          echo "Using original source from $archive"
+          echo "Project directory: $project"
+
+      - name: Verify original packet source before Gradle
+        shell: bash
+        run: |
+          fake="$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
+          accessor="$PROJECT_DIR/src/main/java/com/ghostlist/mixin/PlayerListPacketAccessor.java"
+
+          if [ ! -f "$fake" ]; then
+            echo "::error::Missing $fake"
+            exit 1
+          fi
+          if [ ! -f "$accessor" ]; then
+            echo "::error::Missing $accessor"
+            exit 1
+          fi
+          if ! grep -Fq 'ghostlist$setEntries(entries)' "$fake"; then
+            echo "::error::Fake.java does not contain ghostlist\$setEntries(entries)."
+            exit 1
+          fi
+          if grep -R -n --include='*.java' 'packetPlayers' "$PROJECT_DIR/src"; then
+            echo "::error::Forbidden packetPlayers identifier found in src."
+            exit 1
+          fi
+          if ! grep -Fq 'List<PlayerListS2CPacket.Entry>' "$accessor"; then
+            echo "::error::Accessor does not use List<PlayerListS2CPacket.Entry>."
+            exit 1
+          fi
+          echo "Source checks passed; no source files were modified."
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -62,68 +74,9 @@ jobs:
         with:
           gradle-version: '9.2.0'
 
-      - name: Apply GhostList API compatibility fix when needed
-        shell: bash
-        run: |
-          source_file="$PROJECT_DIR/src/main/java/com/ghostlist/GhostListMod.java"
-          if [ -f "$source_file" ]; then
-            sed -i 's/p\.playSoundToPlayer(SoundEvents\.ENTITY_WITHER_SPAWN, SoundCategory\.MASTER, 1\.0f, 1\.0f);/p.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);/' "$source_file"
-          fi
-
-      - name: Apply Minecraft 1.21.11 fake-player packet fix
-        shell: bash
-        run: |
-          python3 - "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java" <<'PY'
-          from pathlib import Path
-          import re, sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          s = s.replace(
-              "import net.minecraft.text.Text;\nimport net.minecraft.world.GameMode;",
-              "import net.minecraft.network.packet.c2s.common.SyncedClientOptions;\nimport net.minecraft.server.network.ServerPlayerEntity;"
-          )
-          s = s.replace(
-              "List<PlayerListS2CPacket.Entry> entries = new ArrayList<>();",
-              "List<ServerPlayerEntity> packetPlayers = new ArrayList<>();"
-          )
-          pattern = r"entries\.add\(new PlayerListS2CPacket\.Entry\(.*?\)\);"
-          replacement = """// 1.21.11 packet constructor accepts ServerPlayerEntity objects.
-                  // These temporary objects only provide packet entries; they are never spawned.
-                  packetPlayers.add(new ServerPlayerEntity(server, server.getOverworld(),
-                          new GameProfile(id, name), SyncedClientOptions.createDefault()));"""
-          s, n = re.subn(pattern, replacement, s, count=1, flags=re.S)
-          if n != 1:
-              raise SystemExit("Could not locate the old PlayerListS2CPacket.Entry call.")
-          # Replace the old list variable wherever the packet constructor references it.
-          s = s.replace("entries", "packetPlayers")
-          p.write_text(s)
-          PY
-
-      - name: Fix accessor generic type for 1.21.11 packet entries
-        shell: bash
-        run: |
-          python3 - "$PROJECT_DIR" <<'PY'
-          from pathlib import Path
-          import sys
-          root = Path(sys.argv[1])
-          matches = list(root.rglob("PlayerListPacketAccessor.java"))
-          if not matches:
-              raise SystemExit("PlayerListPacketAccessor.java not found")
-          for p in matches:
-              s = p.read_text()
-              s = s.replace("List<PlayerListS2CPacket.Entry>", "List")
-              s = s.replace("java.util.List;", "java.util.List;")
-              p.write_text(s)
-              print("Patched", p)
-          PY
-
-      - name: Show patched Fake.java for diagnosis
-        shell: bash
-        run: sed -n '1,130p' "$PROJECT_DIR/src/main/java/com/ghostlist/Fake.java"
-
       - name: Build GhostList
-        shell: bash
-        run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
+        run: gradle build
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload GhostList JAR
         uses: actions/upload-artifact@v4
