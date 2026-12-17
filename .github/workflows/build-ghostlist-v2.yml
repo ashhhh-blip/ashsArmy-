@@ -26,11 +26,15 @@ jobs:
             exit 1
           fi
           unzip -q "$archive" -d source
-          project="$(find source -type f \\( -name build.gradle -o -name build.gradle.kts \\) -printf '%h\\n' | head -n 1)"
-          if [ -z "$project" ]; then
+          build_file="$(find source -type f -name build.gradle -print -quit)"
+          if [ -z "$build_file" ]; then
+            build_file="$(find source -type f -name build.gradle.kts -print -quit)"
+          fi
+          if [ -z "$build_file" ]; then
             echo "::error::Could not find a Gradle build file in $archive."
             exit 1
           fi
+          project="$(dirname "$build_file")"
           echo "PROJECT_DIR=$project" >> "$GITHUB_ENV"
           echo "Using original source from $archive"
           echo "Project directory: $project"
