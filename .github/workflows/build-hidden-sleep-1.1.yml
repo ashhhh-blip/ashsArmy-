@@ -1,0 +1,55 @@
+name: Build Hidden Sleep 1.1
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-hidden-sleep-1.1.yml'
+      - 'hidden-sleep-1.1.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract Hidden Sleep 1.1 source
+        shell: bash
+        run: |
+          test -f hidden-sleep-1.1.zip
+          unzip -q hidden-sleep-1.1.zip -d source
+          project="$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n 1)"
+          if [ -z "$project" ]; then
+            echo "::error::Could not find build.gradle or build.gradle.kts in Hidden Sleep source ZIP."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$project" >> "$GITHUB_ENV"
+          echo "Building source at: $project"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle 9.2.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.0'
+
+      - name: Build Hidden Sleep 1.1
+        shell: bash
+        run: gradle -p "$PROJECT_DIR" build --no-daemon --stacktrace
+
+      - name: Upload compiled Hidden Sleep JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-sleep-1.1-jar
+          path: |
+            ${{ env.PROJECT_DIR }}/build/libs/*.jar
+            !${{ env.PROJECT_DIR }}/build/libs/*-sources.jar
+          if-no-files-found: error
